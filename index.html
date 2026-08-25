@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>贝尔宾团队角色测评系统（Bmob云存储版）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css">
+<!-- Bmob 云存储 SDK -->
+<script src="https://cdn.jsdelivr.net/npm/hydrogen-js-sdk@2.1.0/dist/Bmob-2.1.0.min.js"></script>
+<script>
+tailwind.config={
+    theme:{
+        extend:{
+            colors:{
+                primary:'#1d4ed8',
+                secondary:'#4338ca',
+                success:'#059669',
+                warn:'#d97706'
+            }
+        }
+    }
+}
+</script>
+<style>
+.page{display:none;}
+.page.active{display:block;}
+.matrix-table{font-size:11px;}
+.tab-active{background-color:#2563eb;color:white;}
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+input[type=number]{-moz-appearance:textfield;}
+</style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-700">
+<div class="max-w-6xl mx-auto py-10 px-4">
+
+<!-- 顶部导航 -->
+<div class="flex justify-between items-center mb-6">
+  <h1 class="text-xl font-bold text-slate-700"><i class="fa fa-users text-primary mr-2"></i>贝尔宾团队角色测评</h1>
+  <button onclick="showAdminLogin()" class="text-sm text-slate-400 hover:text-primary transition"><i class="fa fa-lock mr-1"></i>管理入口</button>
+</div>
+
+<!-- 权限申请页 -->
+<div id="page-permission" class="page active">
+<div class="bg-white rounded-2xl shadow-xl p-8 md:p-10 max-w-2xl mx-auto">
+<div class="text-center mb-8">
+<div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-blue-50 mb-4">
+<i class="fa fa-lock text-4xl text-primary"></i>
+</div>
+<h1 class="text-3xl font-bold text-slate-800">贝尔宾团队角色完整系统</h1>
+<p class="text-slate-500 mt-3">测评 + 矩阵图例解码，自动归类标准互动模式</p>
+</div>
+<div class="space-y-5">
+<div>
+<label class="block text-slate-700 font-medium mb-1">你的姓名 <span class="text-red-500">*</span></label>
+<input id="perm-name" type="text" class="w-full border border-slate-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition" placeholder="请输入真实姓名">
+</div>
+<div>
+<label class="block text-slate-700 font-medium mb-1">员工编号 <span class="text-red-500">*</span></label>
+<input id="perm-empid" type="text" class="w-full border border-slate-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition" placeholder="请输入员工编号">
+</div>
+<div>
+<label class="block text-slate-700 font-medium mb-1">所属团队 / 部门 <span class="text-red-500">*</span></label>
+<input id="perm-team" type="text" class="w-full border border-slate-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition" placeholder="例如：总装一车间">
+</div>
+<button onclick="applyPermission()" class="w-full bg-primary hover:bg-primary/95 text-white py-3.5 rounded-xl font-medium mt-2 transition shadow-lg shadow-primary/20">
+<i class="fa fa-paper-plane mr-2"></i>提交进入系统
+</button>
+<div id="apply-wait" class="hidden text-center mt-4 text-slate-500">
+<i class="fa fa-spinner fa-spin mr-1"></i>正在加载，请稍候…
+</div>
+</div>
+</div>
+</div>
+
+<!-- 问卷页 -->
+<div id="page-quiz" class="page">
+<div class="bg-white rounded-2xl shadow-xl p-6 md:p-10">
+<h2 class="text-2xl md:text-3xl font-bold text-slate-800 mb-2">贝尔宾团队角色自我评估问卷</h2>
+<p class="text-slate-500 mb-6">请在每一部分，将<span class="text-primary font-bold">合计10分</span>分配给各个选项，分数代表描述和你的匹配程度，可以0‑10分，该部分总和必须等于10。</p>
+<div class="bg-blue-50 border border-blue-100 rounded-xl p-5 mb-8">
+<h3 class="text-lg font-bold text-primary mb-3"><i class="fa fa-info-circle mr-2"></i>答题指引</h3>
+<div class="space-y-2 text-slate-700">
+<p>1. 本问卷共7个部分，每部分代表一种典型团队工作场景。</p>
+<p>2. <strong>每一部分请分配合计正好10分</strong>给9个句子。分数越高，代表该描述越符合你在团队中的真实行为。</p>
+<p>3. 分数可以全部给到一个选项，也可以拆分给多个选项，允许填0‑10的整数。</p>
+<p>4. 请按照<strong>真实的自己</strong>作答，而不是你希望成为的样子。</p>
+</div>
+</div>
+<div id="quiz-container"></div>
+<div class="mt-8 flex gap-3 flex-wrap pt-6 border-t border-slate-200">
+<button onclick="calcResult()" class="bg-secondary hover:bg-secondary/95 text-white px-8 py-3.5 rounded-xl font-medium shadow-lg shadow-secondary/20 transition">
+<i class="fa fa-calculator mr-2"></i>提交问卷，生成测评报告
+</button>
+<button onclick="gotoInteraction()" class="bg-gray-500 hover:bg-gray-600 text-white px-5 py-3.5 rounded-xl">
+<i class="fa fa-search mr-1"></i>跳过测评，直接进入互动查询
+</button>
+</div>
+</div>
+</div>
+
+<!-- 报告页 -->
+<div id="page-result" class="page">
+<div class="bg-white rounded-2xl shadow-xl p-6 md:p-10">
+<h2 class="text-2xl md:text-3xl font-bold text-slate-800 mb-2">你的贝尔宾团队角色测评报告</h2>
+<div class="text-slate-500 mb-4">受测人：<span id="res-name" class="font-medium"></span> | 员工编号：<span id="res-empid" class="font-medium"></span> | 部门：<span id="res-team" class="font-medium"></span></div>
+
+<!-- 云端提交状态 -->
+<div id="cloud-status" class="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200">
+  <div class="flex items-center gap-2 text-amber-700">
+    <i class="fa fa-cloud-upload text-lg"></i>
+    <span id="cloud-status-text">正在将测评结果上传至云端…</span>
+  </div>
+</div>
+
+<div id="result-content"></div>
+<div class="mt-8 flex gap-3 flex-wrap">
+<button onclick="gotoInteractionWithMyRole()" class="bg-primary hover:bg-primary/95 text-white px-6 py-3.5 rounded-xl font-medium shadow-lg shadow-primary/20 transition">
+<i class="fa fa-random mr-1"></i>基于我的主角色，进入角色互动查询
+</button>
+<button onclick="restart()" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3.5 rounded-xl">
+<i class="fa fa-refresh mr-1"></i>重新测评
+</button>
+</div>
+</div>
+</div>
+
+<!-- 互动查询页 -->
+<div id="page-interaction" class="page">
+<h1 class="text-3xl font-bold text-center mb-2">贝尔宾 · 矩阵图例解码互动查询</h1>
+<p class="text-center text-slate-500 mb-2">上下级：5种模式｜平级：4种模式，严格依据矩阵图例标记自动判定</p>
+<p class="text-center text-slate-400 text-sm mb-8">图例：✅高度协同；↔高效互补；⚠潜在挑战；⚡高能冲突；➡单向驱动；🛡保护支持</p>
+
+<div class="bg-white p-6 rounded-lg shadow mb-8">
+<div class="grid md:grid-cols-3 gap-4">
+<div>
+<label class="block mb-2 font-semibold">我的角色</label>
+<select id="myRole" class="w-full border p-3 rounded">
+<option value="">请选择</option>
+<option value="PL">PL 智多星</option>
+<option value="CO">CO 协调者</option>
+<option value="SH">SH 鞭策者</option>
+<option value="RI">RI 外交家</option>
+<option value="ME">ME 审议员</option>
+<option value="TW">TW 凝聚者</option>
+<option value="IM">IM 执行者</option>
+<option value="CF">CF 完成者</option>
+<option value="SP">SP 专业师</option>
+</select>
+</div>
+<div>
+<label class="block mb-2 font-semibold">对方角色</label>
+<select id="otherRole" class="w-full border p-3 rounded">
+<option value="">请选择</option>
+<option value="PL">PL 智多星</option>
+<option value="CO">CO 协调者</option>
+<option value="SH">SH 鞭策者</option>
+<option value="RI">RI 外交家</option>
+<option value="ME">ME 审议员</option>
+<option value="TW">TW 凝聚者</option>
+<option value="IM">IM 执行者</option>
+<option value="CF">CF 完成者</option>
+<option value="SP">SP 专业师</option>
+</select>
+</div>
+<div>
+<label class="block mb-2 font-semibold">双方关系</label>
+<select id="relationType" class="w-full border p-3 rounded">
+<option value="">请选择关系</option>
+<option value="mySuperior">对方是我的上级</option>
+<option value="mySubordinate">对方是我的下级</option>
+<option value="peer">平级同事</option>
+</select>
+</div>
+</div>
+<button id="queryBtn" class="mt-6 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded">查询互动分析结果</button>
+</div>
+
+<div id="resultBox" class="hidden bg-white p-6 rounded-lg shadow mb-8">
+<h3 class="text-xl font-bold mb-4">📋 互动分析结果</h3>
+<div class="space-y-3 whitespace-pre-line">
+<div><span class="font-semibold">矩阵标记：</span><div id="resMark" class="mt-1 text-slate-700"></div></div>
+<div><span class="font-semibold">匹配模式：</span><div id="resPattern" class="mt-1 text-slate-700"></div></div>
+<div><span class="font-semibold">核心动力：</span><div id="resPower" class="mt-1 text-slate-700"></div></div>
+<div><span class="font-semibold">互动表现：</span><div id="resBehavior" class="mt-1 text-slate-700"></div></div>
+<div><span class="font-semibold">核心风险：</span><div id="resRisk" class="mt-1 text-slate-700"></div></div>
+<div><span class="font-semibold">挑战与应对方案：</span><div id="resSolution" class="mt-1 text-slate-700"></div></div>
+</div>
+</div>
+
+<div class="mb-4 flex flex-wrap gap-2">
+<button data-tab="tabDesc" class="tab-btn px-4 py-2 border rounded tab-active">角色说明文档</button>
+<button data-tab="tabSuperMatrix" class="tab-btn px-4 py-2 border rounded">上下级互动速查矩阵</button>
+<button data-tab="tabPeerMatrix" class="tab-btn px-4 py-2 border rounded">平级协作速查矩阵</button>
+</div>
+
+<div id="tabDesc" class="tab-content bg-white p-6 rounded-lg shadow">
+<h4 class="font-bold text-lg mb-3">贝尔宾9种角色释义</h4>
+<div class="grid md:grid-cols-2 gap-4 text-sm">
+<div class="border p-3 rounded"><b>PL 智多星</b>：富有创造力，产出原创想法，擅长解决难题；风险：容易脱离现实。</div>
+<div class="border p-3 rounded"><b>CO 协调者</b>：知人善任，擅长调动团队成员，协调多方资源，聚焦团队目标。</div>
+<div class="border p-3 rounded"><b>SH 鞭策者</b>：目标导向，驱动力强，推动团队突破障碍；风险：容易伤害他人情感。</div>
+<div class="border p-3 rounded"><b>RI 外交家</b>：对外探索机会，拓展人脉资源；风险：想法多但落地不足。</div>
+<div class="border p-3 rounded"><b>ME 审议员</b>：审慎客观，风险评估，理性权衡利弊；风险：容易陷入分析瘫痪。</div>
+<div class="border p-3 rounded"><b>TW 凝聚者</b>：维护团队氛围，化解冲突，关注人际感受；风险：回避冲突不敢做决定。</div>
+<div class="border p-3 rounded"><b>IM 执行者</b>：高效落地，把方案转化稳定流程；风险：抗拒变革，思维僵化。</div>
+<div class="border p-3 rounded"><b>CF 完成者</b>：注重细节质量，查漏补缺，追求交付完美；风险：过度纠结细节。</div>
+<div class="border p-3 rounded"><b>SP 专业师</b>：深耕专业领域，提供深度专业知识；风险：容易陷入技术孤岛。</div>
+</div>
+<div class="mt-4 text-slate-600 text-sm">
+<p><b>模式规则：</b></p>
+<p>👉上下级5模式：<b>强强联合型｜领导力驱动型｜动态张力型｜专业与管理型｜冲突型</b></p>
+<p>👉平级4模式：<b>协同共生型｜张力制衡型｜供需服务型｜能量同频/冲突型</b></p>
+<p class="mt-1">图例解码规则：✅高度协同；↔高效互补；⚠潜在挑战；⚡高能冲突；➡单向驱动；🛡保护支持</p>
+</div>
+</div>
+
+<div id="tabSuperMatrix" class="tab-content hidden overflow-auto bg-white p-4 rounded-lg shadow">
+<h4 class="font-bold mb-3">上下级互动速查矩阵</h4>
+<table class="matrix-table border-collapse border w-full">
+<thead>
+<tr class="bg-gray-100">
+<th class="border p-1">下级\上级</th>
+<th class="border p-1">PL(上级)</th>
+<th class="border p-1">CO(上级)</th>
+<th class="border p-1">SH(上级)</th>
+<th class="border p-1">RI(上级)</th>
+<th class="border p-1">ME(上级)</th>
+<th class="border p-1">TW(上级)</th>
+<th class="border p-1">IM(上级)</th>
+<th class="border p-1">CF(上级)</th>
+<th class="border p-1">SP(上级)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td class="border bg-gray-100 p-1 font-bold">PL(下级)</td><td class="border p-1">⚠思想竞争</td><td class="border p-1">↔伯乐千里马</td><td class="border p-1">⚠创意受压</td><td class="border p-1">✅创意放大</td><td class="border p-1">⚠创意扼杀</td><td class="border p-1">🛡保护创意</td><td class="border p-1">⚠沟通鸿沟</td><td class="border p-1">⚠细节冲突</td><td class="border p-1">⚠专业激发</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">CO(下级)</td><td class="border p-1">↔引导创意</td><td class="border p-1">⚠权力模糊</td><td class="border p-1">⚠领导权之争</td><td class="border p-1">✅战略与探索</td><td class="border p-1">↔决策与分析</td><td class="border p-1">✅目标与和谐</td><td class="border p-1">✅目标与执行</td><td class="border p-1">↔授权与把关</td><td class="border p-1">✅管理专家</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">SH(下级)</td><td class="border p-1">➡驱动创意</td><td class="border p-1">⚠挑战权威</td><td class="border p-1">⚡权力斗争</td><td class="border p-1">➡机会驱动</td><td class="border p-1">↔行动vs分析</td><td class="border p-1">➡驱动和谐</td><td class="border p-1">✅高效驱动</td><td class="border p-1">⚡速度vs完美</td><td class="border p-1">➡驱动专家</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">RI(下级)</td><td class="border p-1">✅互相激发</td><td class="border p-1">↔探索与引导</td><td class="border p-1">✅开拓先锋</td><td class="border p-1">⚠缺乏焦点</td><td class="border p-1">⚠乐观vs悲观</td><td class="border p-1">✅社交组合</td><td class="border p-1">⚠开拓vs守成</td><td class="border p-1">⚡承诺vs细节</td><td class="border p-1">↔广度与深度</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">ME(下级)</td><td class="border p-1">⚠扼杀创意</td><td class="border p-1">↔理性参谋</td><td class="border p-1">↔刹车vs油门</td><td class="border p-1">⚠分析机会</td><td class="border p-1">⚠分析瘫痪</td><td class="border p-1">↔理性vs感性</td><td class="border p-1">✅评估流程</td><td class="border p-1">✅双重质检</td><td class="border p-1">✅评估专业</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">TW(下级)</td><td class="border p-1">🛡保护怪才</td><td class="border p-1">✅巩固团队</td><td class="border p-1">⚠缓冲高压</td><td class="border p-1">✅关系网络</td><td class="border p-1">⚠情感vs逻辑</td><td class="border p-1">✅极度和谐</td><td class="border p-1">✅人性化执行</td><td class="border p-1">✅关怀细节</td><td class="border p-1">🛡支持专家</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">IM(下级)</td><td class="border p-1">⚠落地鸿沟</td><td class="border p-1">✅高效执行</td><td class="border p-1">✅完美执行</td><td class="border p-1">⚠流程vs灵活</td><td class="border p-1">✅计划与评估</td><td class="border p-1">✅有序和谐</td><td class="border p-1">⚠僵化风险</td><td class="border p-1">✅专业落地</td><td class="border p-1">✅方案落地</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">CF(下级)</td><td class="border p-1">⚠创意vs完美</td><td class="border p-1">✅高质量交付</td><td class="border p-1">⚡质量vs速度</td><td class="border p-1">⚠细节vs乐观</td><td class="border p-1">✅双重保障</td><td class="border p-1">✅细致与关怀</td><td class="border p-1">✅完美流程</td><td class="border p-1">⚠过度完美</td><td class="border p-1">✅质量把关</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">SP(下级)</td><td class="border p-1">⚠激发深度</td><td class="border p-1">✅专家运用</td><td class="border p-1">➡专家驱动</td><td class="border p-1">⚠深度vs广度</td><td class="border p-1">↔深度分析</td><td class="border p-1">✅尊重专家</td><td class="border p-1">✅专业流程</td><td class="border p-1">✅专业精加工</td><td class="border p-1">⚠技术孤岛</td></tr>
+</tbody>
+</table>
+</div>
+
+<div id="tabPeerMatrix" class="tab-content hidden overflow-auto bg-white p-4 rounded-lg shadow">
+<h4 class="font-bold mb-3">平级协作速查矩阵</h4>
+<table class="matrix-table border-collapse border w-full">
+<thead>
+<tr class="bg-gray-100">
+<th class="border p-1">平级</th>
+<th class="border p-1">PL</th>
+<th class="border p-1">CO</th>
+<th class="border p-1">SH</th>
+<th class="border p-1">RI</th>
+<th class="border p-1">ME</th>
+<th class="border p-1">TW</th>
+<th class="border p-1">IM</th>
+<th class="border p-1">CF</th>
+<th class="border p-1">SP</th>
+</tr>
+</thead>
+<tbody>
+<tr><td class="border bg-gray-100 p-1 font-bold">PL</td><td class="border p-1">⚡竞争创意</td><td class="border p-1">↔发掘引导</td><td class="border p-1">⚠创意受压</td><td class="border p-1">✅互相激发</td><td class="border p-1">⚠批判反感</td><td class="border p-1">↔保护理解</td><td class="border p-1">⚠想法vs落地</td><td class="border p-1">⚠宏观vs微观</td><td class="border p-1">↔激发专业</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">CO</td><td class="border p-1">↔发掘引导</td><td class="border p-1">⚠合作领导</td><td class="border p-1">⚠领导驱动力</td><td class="border p-1">✅目标机会</td><td class="border p-1">↔决策分析</td><td class="border p-1">✅领导和谐</td><td class="border p-1">↔分工执行</td><td class="border p-1">↔授权检查</td><td class="border p-1">✅管理专家</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">SH</td><td class="border p-1">⚠创意受压</td><td class="border p-1">⚠领导驱动力</td><td class="border p-1">⚡激烈竞争</td><td class="border p-1">✅目标驱动</td><td class="border p-1">↔行动vs分析</td><td class="border p-1">⚠压力与逃避</td><td class="border p-1">✅推动执行</td><td class="border p-1">⚡速度vs完美</td><td class="border p-1">⚠挑战专家</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">RI</td><td class="border p-1">✅互相激发</td><td class="border p-1">✅目标机会</td><td class="border p-1">✅目标驱动</td><td class="border p-1">⚠竞争资源</td><td class="border p-1">⚠乐观vs悲观</td><td class="border p-1">✅社交组合</td><td class="border p-1">⚠灵活vs流程</td><td class="border p-1">⚠承诺vs细节</td><td class="border p-1">↔广度深度</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">ME</td><td class="border p-1">⚠批判反感</td><td class="border p-1">↔决策分析</td><td class="border p-1">↔行动vs分析</td><td class="border p-1">⚠乐观vs悲观</td><td class="border p-1">⚠过度分析</td><td class="border p-1">⚠逻辑vs情感</td><td class="border p-1">✅评估计划</td><td class="border p-1">✅双重审核</td><td class="border p-1">✅评估专业</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">TW</td><td class="border p-1">↔保护理解</td><td class="border p-1">✅领导和谐</td><td class="border p-1">⚠压力与逃避</td><td class="border p-1">✅社交组合</td><td class="border p-1">⚠逻辑vs情感</td><td class="border p-1">✅气氛融洽</td><td class="border p-1">✅支持协作</td><td class="border p-1">✅耐心细致</td><td class="border p-1">🛡尊重支持</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">IM</td><td class="border p-1">⚠想法vs落地</td><td class="border p-1">↔分工执行</td><td class="border p-1">✅推动执行</td><td class="border p-1">⚠灵活vs流程</td><td class="border p-1">✅评估计划</td><td class="border p-1">✅支持协作</td><td class="border p-1">⚠僵化风险</td><td class="border p-1">✅完美搭档</td><td class="border p-1">✅方案落地</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">CF</td><td class="border p-1">⚠宏观vs微观</td><td class="border p-1">↔授权检查</td><td class="border p-1">⚡速度vs完美</td><td class="border p-1">⚠承诺vs细节</td><td class="border p-1">✅双重审核</td><td class="border p-1">✅耐心细致</td><td class="border p-1">✅完美搭档</td><td class="border p-1">⚠过度完美</td><td class="border p-1">✅质量把关</td></tr>
+<tr><td class="border bg-gray-100 p-1 font-bold">SP</td><td class="border p-1">↔激发专业</td><td class="border p-1">✅管理专家</td><td class="border p-1">⚠挑战专家</td><td class="border p-1">↔广度深度</td><td class="border p-1">✅评估专业</td><td class="border p-1">🛡尊重支持</td><td class="border p-1">✅方案落地</td><td class="border p-1">✅质量把关</td><td class="border p-1">⚠领域之争</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<!-- 管理员登录页 -->
+<div id="page-admin-login" class="page">
+<div class="bg-white rounded-2xl shadow-xl p-8 md:p-10 max-w-md mx-auto">
+<div class="text-center mb-8">
+<div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-slate-100 mb-4">
+<i class="fa fa-lock text-3xl text-slate-600"></i>
+</div>
+<h2 class="text-2xl font-bold text-slate-800">管理后台登录</h2>
+<p class="text-slate-500 mt-2">请输入管理员访问码查看所有测评数据</p>
+</div>
+<div class="space-y-4">
+<input id="admin-code" type="password" class="w-full border border-slate-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition" placeholder="请输入访问码">
+<button onclick="adminLogin()" class="w-full bg-slate-700 hover:bg-slate-800 text-white py-3.5 rounded-xl font-medium transition">
+<i class="fa fa-sign-in mr-2"></i>登录管理后台
+</button>
+<button onclick="backToHome()" class="w-full text-slate-400 hover:text-slate-600 py-2 text-sm">返回测评首页</button>
+</div>
+</div>
+</div>
+
+<!-- 管理后台页 -->
+<div id="page-admin" class="page">
+<div class="bg-white rounded-2xl shadow-xl p-6 md:p-8">
+<div class="flex flex-wrap justify-between items-center mb-6 gap-3">
+<div>
+<h2 class="text-2xl font-bold text-slate-800"><i class="fa fa-dashboard text-primary mr-2"></i>测评数据管理后台</h2>
+<p class="text-slate-500 text-sm mt-1">共 <span id="admin-count" class="font-bold text-primary">0</span> 条测评记录</p>
+</div>
+<div class="flex gap-2 flex-wrap">
+<input id="admin-search" type="text" placeholder="搜索姓名/编号/部门" class="border border-slate-300 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30" oninput="filterAdminData()">
+<button onclick="refreshAdminData()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg text-sm"><i class="fa fa-refresh mr-1"></i>刷新</button>
+<button onclick="exportCSV()" class="bg-success hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm"><i class="fa fa-download mr-1"></i>导出CSV</button>
+<button onclick="adminLogout()" class="bg-gray-400 hover:bg-gray-500 text-white px-4 py-2 rounded-lg text-sm"><i class="fa fa-sign-out mr-1"></i>退出</button>
+</div>
+</div>
+
+<div id="admin-loading" class="text-center py-10 text-slate-400">
+<i class="fa fa-spinner fa-spin text-2xl"></i>
+<p class="mt-2">正在加载数据…</p>
+</div>
+
+<div id="admin-table-wrap" class="hidden overflow-x-auto">
+<table class="w-full border border-slate-200 text-sm">
+<thead>
+<tr class="bg-slate-100">
+<th class="border border-slate-200 px-3 py-2 text-left">序号</th>
+<th class="border border-slate-200 px-3 py-2 text-left">姓名</th>
+<th class="border border-slate-200 px-3 py-2 text-left">员工编号</th>
+<th class="border border-slate-200 px-3 py-2 text-left">部门</th>
+<th class="border border-slate-200 px-3 py-2 text-center">主角色</th>
+<th class="border border-slate-200 px-3 py-2 text-center">PL</th>
+<th class="border border-slate-200 px-3 py-2 text-center">CO</th>
+<th class="border border-slate-200 px-3 py-2 text-center">SH</th>
+<th class="border border-slate-200 px-3 py-2 text-center">RI</th>
+<th class="border border-slate-200 px-3 py-2 text-center">ME</th>
+<th class="border border-slate-200 px-3 py-2 text-center">TW</th>
+<th class="border border-slate-200 px-3 py-2 text-center">IM</th>
+<th class="border border-slate-200 px-3 py-2 text-center">CF</th>
+<th class="border border-slate-200 px-3 py-2 text-center">SP</th>
+<th class="border border-slate-200 px-3 py-2 text-left">提交时间</th>
+</tr>
+</thead>
+<tbody id="admin-tbody"></tbody>
+</table>
+</div>
+
+<div id="admin-empty" class="hidden text-center py-10 text-slate-400">
+<i class="fa fa-inbox text-4xl"></i>
+<p class="mt-2">暂无测评数据</p>
+</div>
+</div>
+</div>
+
+</div>
+
+<script>
+   ============================================================ */
+const BMOB_APP_ID    = '5ae1a0304fec62c17ee6664e7ef7e83a';   // 替换为你的 Application ID
+const BMOB_REST_KEY  = 'dca2b88baa2950f9c2b715196cbc493a';     // 替换为你的 REST API Key
+const ADMIN_ACCESS_CODE = 'admin123';               // 管理员访问码，可自行修改
+const TABLE_NAME = 'BelbinResult';                  // 数据表名，无需修改
+/* ============================================================ */
+
+// 初始化 Bmob
+try {
+  Bmob.initialize(BMOB_APP_ID, BMOB_REST_KEY);
+} catch(e) {
+  console.warn('Bmob 初始化失败，请检查配置', e);
+}
+
+let userInfo={};
+let myPrimaryRoleCode = null;
+let adminDataCache = [];
+
+const roleInfo={
+PL:{icon:"fa-lightbulb-o",color:"text-amber-600",name:"智多星(PL)",core:"团队的创新源泉，擅长解决复杂疑难问题",strength:"富有想象力，创意丰富，思路不拘一格，善于产出突破性想法",weakness:"容易忽略现实落地细节，过度沉浸自我想法，沟通表达容易不足"},
+RI:{icon:"fa-globe",color:"text-sky-600",name:"外交家(RI)",core:"团队对外窗口，发掘外部机会与资源",strength:"外向热情，擅长交际，拓展人脉，对外捕捉新机遇，善于引进外部想法",weakness:"容易过度乐观；初始热情褪去后容易失去兴趣，持续性不足"},
+ME:{icon:"fa-eye",color:"text-slate-600",name:"审议员(ME)",core:"团队的理性分析者，把控决策质量",strength:"冷静审慎，批判性思维，权衡多方案利弊，判断客观准确，规避风险",weakness:"决策速度慢；缺少鼓舞他人的感染力，有时过度挑剔、悲观"},
+CO:{icon:"fa-users",color:"text-blue-600",name:"协调者(CO)",core:"团队粘合剂，知人善任，对齐共同目标",strength:"成熟自信，善于识别成员优势，整合不同意见，引导团队达成共识",weakness:"有时会被看作操纵他人，存在把自身工作委派出去的倾向"},
+SH:{icon:"fa-bolt",color:"text-red-600",name:"鞭策者(SH)",core:"团队推进引擎，克服障碍推动任务落地",strength:"精力充沛，抗压，敢于挑战，有冲劲，直面困难，追求结果与突破",weakness:"人际敏感度低，好争辩，容易冒犯他人，急躁易怒"},
+TW:{icon:"fa-heart",color:"text-rose-500",name:"凝聚者(TW)",core:"维护团队氛围，化解冲突，支持同伴",strength:"温和友善，善于倾听，感知他人情绪，缓和矛盾，促进团队和睦",weakness:"危机紧要时刻优柔寡断，回避尖锐对抗"},
+IM:{icon:"fa-cogs",color:"text-teal-600",name:"执行者(IM)",core:"把构想转化为可执行的现实行动",strength:"务实自律，纪律性强，踏实可靠，把计划落地为标准化操作",weakness:"缺少灵活性，抗拒变革，对新机会反应迟钝，偏保守刻板"},
+CF:{icon:"fa-check-square-o",color:"text-orange-600",name:"完成者(CF)",core:"质量把关者，关注细节，保证交付完善成果",strength:"认真细致，追求完美，查找疏漏错误，坚持把工作闭环做完",weakness:"容易纠结细节拖慢进度，不愿委派任务，容易内心焦虑"},
+SP:{icon:"fa-flask",color:"text-violet-600",name:"专业师(SP)",core:"提供深度专业知识与技术支撑",strength:"专注深耕专业领域，掌握精深知识，输出权威专业意见",weakness:"视野局限于自身专业，其他领域了解较少"}
+};
+
+const quizData=[
+{title:"第一部分：我认为我对团队的主要贡献在于",items:[{opt:"A",text:"我能快速发现并抓住新的机会。",role:"RI"},{opt:"B",text:"我能够与各种各样的人合作。",role:"TW"},{opt:"C",text:"我擅长产生新颖的想法。",role:"PL"},{opt:"D",text:"我能有效地组织和协调，确保大家都能发挥作用。",role:"CO"},{opt:"E",text:"我能将计划转化为实际可行的操作步骤。",role:"IM"},{opt:"F",text:"我对任何不完善或疏忽之处都非常敏感，并会努力修正。",role:"CF"},{opt:"G",text:"我愿意推动团队达成目标，不怕推进艰难的决策。",role:"SH"},{opt:"H",text:"我擅长理性分析，审慎评估备选方案。",role:"ME"},{opt:"I",text:"我可以提供专业领域深度知识与见解。",role:"SP"},]},
+{title:"第二部分：当我在团队中处理一项有难度的任务时",items:[{opt:"A",text:"我愿意承担不受欢迎的决策，并推动团队前进。",role:"SH"},{opt:"B",text:"我会主动去倾听和支持那些感到压力的同事。",role:"TW"},{opt:"C",text:"我会把构想落实成可执行方案。",role:"IM"},{opt:"D",text:"我会帮助统一团队方向，用好每个人优势。",role:"CO"},{opt:"E",text:"我会对外寻找能帮助我们解决问题的信息、资源。",role:"RI"},{opt:"F",text:"我仔细检查细节，保证任务不出纰漏。",role:"CF"},{opt:"G",text:"我会提出创新的解决思路。",role:"PL"},{opt:"H",text:"我客观权衡各个方案利弊。",role:"ME"},{opt:"I",text:"依靠我的专业知识解决难点。",role:"SP"},]},
+{title:"第三部分：在团队讨论中，我通常",items:[{opt:"A",text:"保持开放心态，但最终会根据逻辑做出判断。",role:"ME"},{opt:"B",text:"积极发言，挑战现有观点，以防止团队陷入思维定势。",role:"SH"},{opt:"C",text:"提出原创性的、有时甚至有些激进的观点。",role:"PL"},{opt:"D",text:"协调不同意见，整合各方想法。",role:"CO"},{opt:"E",text:"缓和冲突，维护良好讨论氛围。",role:"TW"},{opt:"F",text:"努力将讨论的成果总结成清晰、可执行的要点。",role:"IM"},{opt:"G",text:"发掘外部机会与可用资源。",role:"RI"},{opt:"H",text:"仔细检查方案漏洞。",role:"CF"},{opt:"I",text:"当讨论涉及到我的专业领域时，我会提供权威的意见。",role:"SP"},]},
+{title:"第四部分：如果我在团队中有一个潜在的缺点，那可能是",items:[{opt:"A",text:"如果目标没人推动，我容易热情减退。",role:"RI"},{opt:"B",text:"在危机时容易犹豫，难以果断拍板。",role:"TW"},{opt:"C",text:"我可能过于沉浸在自己的想法中，而忽略了正在发生的事。",role:"PL"},{opt:"D",text:"有时会为协调而回避尖锐冲突。",role:"CO"},{opt:"E",text:"做事偏向保守，不喜欢冒险创新。",role:"IM"},{opt:"F",text:"容易纠结细节，导致进度变慢。",role:"CF"},{opt:"G",text:"容易急躁，对他人感受不够敏感。",role:"SH"},{opt:"H",text:"过度审慎，决策速度慢。",role:"ME"},{opt:"I",text:"只关注自己专业，对其他领域了解有限。",role:"SP"},]},
+{title:"第五部分：在工作中，我最享受的是",items:[{opt:"A",text:"发掘外部新机会，拓展人脉资源。",role:"RI"},{opt:"B",text:"维护团队和睦，帮助同事。",role:"TW"},{opt:"C",text:"构思全新的创意方案。",role:"PL"},{opt:"D",text:"统筹协调，带领大家朝目标前进。",role:"CO"},{opt:"E",text:"组织和构建一个高效的系统或流程。",role:"IM"},{opt:"F",text:"打磨细节，保证交付高质量成果。",role:"CF"},{opt:"G",text:"克服阻力，推动项目取得突破。",role:"SH"},{opt:"H",text:"理性评估，筛选最优方案。",role:"ME"},{opt:"I",text:"深入研究我感兴趣的专业课题。",role:"SP"},]},
+{title:"第六部分：当团队的目标不明确时，我会",items:[{opt:"A",text:"帮助大家澄清和定义目标，并制定达成目标的策略。",role:"CO"},{opt:"B",text:"对外联络，寻找外部线索和资源。",role:"RI"},{opt:"C",text:"提出多种创新可能性。",role:"PL"},{opt:"D",text:"推动团队快速锁定方向开始行动。",role:"SH"},{opt:"E",text:"关注团队成员的感受，安抚大家的焦虑。",role:"TW"},{opt:"F",text:"评估各个方案风险，理性筛选。",role:"ME"},{opt:"G",text:"从我的专业角度分析，哪一个目标是最有价值和最可行的。",role:"SP"},{opt:"H",text:"梳理已有条件，落地成可执行任务。",role:"IM"},{opt:"I",text:"反复校验，避免目标存在漏洞。",role:"CF"},]},
+{title:"第七部分：总的来说，别人会这样形容我",items:[{opt:"A",text:"外向，善于拓展，能带来外部机会。",role:"RI"},{opt:"B",text:"冷静、理智、判断力强。",role:"ME"},{opt:"C",text:"富有想象力，想法新颖。",role:"PL"},{opt:"D",text:"善于统筹，懂得用人。",role:"CO"},{opt:"E",text:"待人友善，擅长维护团队氛围。",role:"TW"},{opt:"F",text:"务实踏实，做事靠谱。",role:"IM"},{opt:"G",text:"冲劲强，敢推进敢斗争。",role:"SH"},{opt:"H",text:"追求完美，重视细节。",role:"CF"},{opt:"I",text:"专业功底扎实的领域专家。",role:"SP"},]}
+];
+
+const superMatrixRaw = {
+PL:{PL:"⚠思想竞争",CO:"↔伯乐千里马",SH:"⚠创意受压",RI:"✅创意放大",ME:"⚠创意扼杀",TW:"🛡保护创意",IM:"⚠沟通鸿沟",CF:"⚠细节冲突",SP:"⚠专业激发"},
+CO:{PL:"↔引导创意",CO:"⚠权力模糊",SH:"⚠领导权之争",RI:"✅战略与探索",ME:"↔决策与分析",TW:"✅目标与和谐",IM:"✅目标与执行",CF:"↔授权与把关",SP:"✅管理专家"},
+SH:{PL:"➡驱动创意",CO:"⚠挑战权威",SH:"⚡权力斗争",RI:"➡机会驱动",ME:"↔行动vs分析",TW:"➡驱动和谐",IM:"✅高效驱动",CF:"⚡速度vs完美",SP:"➡驱动专家"},
+RI:{PL:"✅互相激发",CO:"↔探索与引导",SH:"✅开拓先锋",RI:"⚠缺乏焦点",ME:"⚠乐观vs悲观",TW:"✅社交组合",IM:"⚠开拓vs守成",CF:"⚡承诺vs细节",SP:"↔广度与深度"},
+ME:{PL:"⚠扼杀创意",CO:"↔理性参谋",SH:"↔刹车vs油门",RI:"⚠分析机会",ME:"⚠分析瘫痪",TW:"↔理性vs感性",IM:"✅评估流程",CF:"✅双重质检",SP:"✅评估专业"},
+TW:{PL:"🛡保护怪才",CO:"✅巩固团队",SH:"⚠缓冲高压",RI:"✅关系网络",ME:"⚠情感vs逻辑",TW:"✅极度和谐",IM:"✅人性化执行",CF:"✅关怀细节",SP:"🛡支持专家"},
+IM:{PL:"⚠落地鸿沟",CO:"✅高效执行",SH:"✅完美执行",RI:"⚠流程vs灵活",ME:"✅计划与评估",TW:"✅有序和谐",IM:"⚠僵化风险",CF:"✅专业落地",SP:"✅方案落地"},
+CF:{PL:"⚠创意vs完美",CO:"✅高质量交付",SH:"⚡质量vs速度",RI:"⚠细节vs乐观",ME:"✅双重保障",TW:"✅细致与关怀",IM:"✅完美流程",CF:"⚠过度完美",SP:"✅质量把关"},
+SP:{PL:"⚠激发深度",CO:"✅专家运用",SH:"➡专家驱动",RI:"⚠深度vs广度",ME:"↔深度分析",TW:"✅尊重专家",IM:"✅专业流程",CF:"✅专业精加工",SP:"⚠技术孤岛"}
+};
+
+const peerMatrixRaw = {
+PL:{PL:"⚡竞争创意",CO:"↔发掘引导",SH:"⚠创意受压",RI:"✅互相激发",ME:"⚠批判反感",TW:"↔保护理解",IM:"⚠想法vs落地",CF:"⚠宏观vs微观",SP:"↔激发专业"},
+CO:{PL:"↔发掘引导",CO:"⚠合作领导",SH:"⚠领导驱动力",RI:"✅目标机会",ME:"↔决策分析",TW:"✅领导和谐",IM:"↔分工执行",CF:"↔授权检查",SP:"✅管理专家"},
+SH:{PL:"⚠创意受压",CO:"⚠领导驱动力",SH:"⚡激烈竞争",RI:"✅目标驱动",ME:"↔行动vs分析",TW:"⚠压力与逃避",IM:"✅推动执行",CF:"⚡速度vs完美",SP:"⚠挑战专家"},
+RI:{PL:"✅互相激发",CO:"✅目标机会",SH:"✅目标驱动",RI:"⚠竞争资源",ME:"⚠乐观vs悲观",TW:"✅社交组合",IM:"⚠灵活vs流程",CF:"⚠承诺vs细节",SP:"↔广度深度"},
+ME:{PL:"⚠批判反感",CO:"↔决策分析",SH:"↔行动vs分析",RI:"⚠乐观vs悲观",ME:"⚠过度分析",TW:"⚠逻辑vs情感",IM:"✅评估计划",CF:"✅双重审核",SP:"✅评估专业"},
+TW:{PL:"↔保护理解",CO:"✅领导和谐",SH:"⚠压力与逃避",RI:"✅社交组合",ME:"⚠逻辑vs情感",TW:"✅气氛融洽",IM:"✅支持协作",CF:"✅耐心细致",SP:"🛡尊重支持"},
+IM:{PL:"⚠想法vs落地",CO:"↔分工执行",SH:"✅推动执行",RI:"⚠灵活vs流程",ME:"✅评估计划",TW:"✅支持协作",IM:"⚠僵化风险",CF:"✅完美搭档",SP:"✅方案落地"},
+CF:{PL:"⚠宏观vs微观",CO:"↔授权检查",SH:"⚡速度vs完美",RI:"⚠承诺vs细节",ME:"✅双重审核",TW:"✅耐心细致",IM:"✅完美搭档",CF:"⚠过度完美",SP:"✅质量把关"},
+SP:{PL:"↔激发专业",CO:"✅管理专家",SH:"⚠挑战专家",RI:"↔广度深度",ME:"✅评估专业",TW:"🛡尊重支持",IM:"✅方案落地",CF:"✅质量把关",SP:"⚠领域之争"}
+};
+
+const superPatternTemplates = {
+"amplification":{name:"强强联合型",corePower:"上下级角色相同或特质高度趋同；优势会被急剧放大，沟通成本低，协同效率高；但双方短板也会同步放大，容易形成群体思维盲区。",behavior:"上下级思考方式、行事节奏高度接近，优势互相叠加；容易看不到外部不同视角。",risk:"短板同步放大，产生群体思维，缺少制衡视角，对潜在风险识别不足。",solution:"主动引入第三方不同角色成员作为外部校验，刻意收集反向意见，防止集体盲区。"},
+"leadership":{name:"领导力驱动型",corePower:"上级属于天然领导角色（CO协调者 / SH鞭策者）；上级设定方向与节奏，下级依据自身角色特质承接任务；合作质量取决于领导风格与下级特质是否匹配。",behavior:"上级主导目标与推进节奏，下级发挥自身角色特质进行响应；匹配则高效产出，不匹配就会出现摩擦。",risk:"上级领导风格与下级角色特质错配，压制下级优势，放大下级的天然短板。",solution:"上级要识别下级角色特质，因材施教，动态调整授权、沟通与激励方式。"},
+"tension":{name:"动态张力型",corePower:"上下级角色特质天然对立；依靠对立制衡让决策、行动更加全面稳健；潜力巨大，但处理不当将持续内耗冲突。",behavior:"双方视角、工作风格存在明显差异，持续博弈辩论；管理得当产出周全方案，管理失当演变为个人人际矛盾。",risk:"互相不认可对方价值，将业务观点冲突升级为人际矛盾，消耗团队精力。",solution:"区分事与人，公开肯定双方各自价值；提前约定可量化交付标准，辩论限定在业务层面。"},
+"specialist":{name:"专业与管理型",corePower:"一方为SP专业师，另一方为通用管理角色；实现专业深度与管理广度的互补结合。",behavior:"管理者负责资源、保护、对齐业务目标；专业师输出深度专业成果；理想状态是管理赋能专业。",risk:"管理者使用行政手段干预专业判断，或者专业师脱离整体业务目标闭门输出。",solution:"管理者定位为服务者、赋能者，不干预专业判断；专业师成果必须对齐团队整体目标。"},
+"conflict":{name:"冲突型",corePower:"角色诉求、行为模式直接对抗；化解冲突后可以产生突破性成果，但极易爆发激烈矛盾。",behavior:"双方目标逻辑、行事逻辑存在直接对抗，容易发生争执、互相否定。",risk:"高频权力斗争、对抗冲突，消耗大量团队精力，破坏团队氛围。",solution:"明确定义分工边界与决策权限；引入中立第三方角色作为裁判，建立冲突处理规则。"}
+};
+
+const peerPatternTemplates = {
+"synergy":{name:"协同共生型",corePower:"双方优势形成良好互补；一方输出恰好是另一方的输入，实现1+1>2的协作增益。",behavior:"能力互相补位，配合流畅，互相增益，共同产出高质量成果。",risk:"双方过度依赖彼此，一旦其中一方缺席，另一方工作会陷入困境。",solution:"做好知识沉淀，建立备份人员机制，避免业务完全绑定两个人的协作。"},
+"tension":{name:"张力制衡型",corePower:"角色特质天然对立；通过不同视角碰撞规避群体思维；管理得当得到周全方案，管理失当演变为人际矛盾。",behavior:"互相辩论博弈，多角度审视问题；辩论可以完善方案，也容易把观点冲突变成人与人的对立。",risk:"互相贴负面标签，业务分歧升级为人际隔阂。",solution:"公开肯定双方价值；要求提出批判意见的同时附带改进建议，就事论事。"},
+"service":{name:"供需服务型",corePower:"一方为另一方提供资源、专业输出等支撑，形成明确供给‑依赖关系。",behavior:"供给方输出专业/资源，接收方依赖该支持开展自身工作。",risk:"供给方响应迟缓或者输出质量低下，直接成为下游业务瓶颈。",solution:"约定交付时间与质量标准；设置咨询窗口，保护供给方的专注工作时间。"},
+"resonance":{name:"能量同频/冲突型",corePower:"驱动力、能量节奏高度一致或者截然相反；同频时合力强大；冲突时激烈对抗。",behavior:"同频则快速形成合力攻坚克难；冲突模式下互相竞争对抗。",risk:"同频容易产生群体思维；冲突模式极易爆发竞争内耗。",solution:"同频组合主动引入外部视角；冲突模式明确分工、决策边界，设置更高层级裁判。"}
+};
+
+function getSuperiorPattern(superRole,subRole,markText){
+    if(markText.indexOf("⚡") !== -1) return superPatternTemplates["conflict"];
+    if(superRole === subRole) return superPatternTemplates["amplification"];
+    if(superRole==="SP" || subRole==="SP") return superPatternTemplates["specialist"];
+    if(markText.indexOf("vs")!==-1) return superPatternTemplates["tension"];
+    if(superRole==="CO" || superRole==="SH") return superPatternTemplates["leadership"];
+    if(markText.indexOf("批判")!==-1 || markText.indexOf("竞争")!==-1) return superPatternTemplates["tension"];
+    return superPatternTemplates["tension"];
+}
+
+function getPeerPattern(rA,rB,markText){
+    if(markText.indexOf("⚡")!==-1) return peerPatternTemplates["resonance"];
+    if(markText.indexOf("✅")!==-1) return peerPatternTemplates["synergy"];
+    if(markText.indexOf("vs")!==-1 || markText.indexOf("批判")!==-1 || markText.indexOf("竞争")!==-1) return peerPatternTemplates["tension"];
+    if(rA==="SP" || rB==="SP") return peerPatternTemplates["service"];
+    return peerPatternTemplates["tension"];
+}
+
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function applyPermission(){
+    const name=document.getElementById('perm-name').value.trim();
+    const empid=document.getElementById('perm-empid').value.trim();
+    const team=document.getElementById('perm-team').value.trim();
+    if(!name||!empid||!team){alert('请填写姓名、员工编号、所属部门');return;}
+    document.getElementById('apply-wait').classList.remove('hidden');
+    userInfo={name:name,empid:empid,team:team};
+    setTimeout(()=>{
+        document.getElementById('apply-wait').classList.add('hidden');
+        showPage('page-quiz');
+        renderQuiz();
+    },800);
+}
+
+function renderQuiz(){
+const container=document.getElementById('quiz-container');container.innerHTML='';
+quizData.forEach((section,secIdx)=>{
+const secWrap=document.createElement('div');
+secWrap.className='mb-10 p-5 bg-slate-50 rounded-xl border border-slate-200';
+secWrap.innerHTML+=`<h3 class="text-lg font-semibold text-slate-800 mb-4">${section.title}</h3>`;
+section.items.forEach((it)=>{
+secWrap.innerHTML+=`<div class="flex items-center gap-3 mb-3"><span class="w-7 text-slate-500 font-medium">${it.opt}</span><div class="flex-1 text-sm md:text-base">${it.text}</div><input class="score-input w-16 border border-slate-300 rounded-lg px-2 py-1.5 text-center focus:ring-2 focus:ring-primary/30 outline-none" data-sec="${secIdx}" data-role="${it.role}" type="number" min="0" max="10" value="0"></div>`;
+});
+secWrap.innerHTML+=`<div class="mt-4 pt-3 border-t border-slate-200"><div class="inline-block px-4 py-2 rounded-lg bg-white shadow-sm">本部分当前总分：<span class="sec-total font-bold text-lg" data-sec-total="${secIdx}">0</span><span class="sec-hint text-sm ml-2" data-sec-hint="${secIdx}">（目标必须等于10分）</span></div></div>`;
+container.appendChild(secWrap);
+});
+document.querySelectorAll('.score-input').forEach(input=>{input.addEventListener('input',()=>updateSectionTotal(Number(input.dataset.sec)));});
+}
+
+function updateSectionTotal(secIdx){
+let sum=0;quizData[secIdx].items.forEach(it=>{const el=document.querySelector(`.score-input[data-sec="${secIdx}"][data-role="${it.role}"]`);sum += Number(el.value)||0;});
+const totalDom=document.querySelector(`.sec-total[data-sec-total="${secIdx}"]`);const hintDom=document.querySelector(`.sec-hint[data-sec-hint="${secIdx}"]`);
+totalDom.innerText=sum;
+if(sum===10){totalDom.className="sec-total font-bold text-lg text-success";hintDom.innerText=" ✔ 分数合格";}else{totalDom.className="sec-total font-bold text-lg text-warn";hintDom.innerText=" （目标必须等于10分）";}
+}
+
+function calcResult(){
+const scoresByRole={RI:0,TW:0,PL:0,CO:0,IM:0,CF:0,SH:0,ME:0,SP:0};
+for(let secIdx=0;secIdx<7;secIdx++){
+let secSum=0;const secItems=quizData[secIdx].items;
+secItems.forEach(it=>{const sel=document.querySelector(`input[data-sec="${secIdx}"][data-role="${it.role}"]`);const v=Number(sel.value)||0;secSum+=v;scoresByRole[it.role]+=v;});
+if(secSum!==10){alert(`第${secIdx+1}部分当前总分${secSum}，每一部分总和必须等于10分！`);return;}
+}
+const roleArr=Object.entries(scoresByRole).map(([r,s])=>({code:r,score:s,...roleInfo[r]}));roleArr.sort((a,b)=>b.score-a.score);
+myPrimaryRoleCode = roleArr[0].code;
+renderReport(roleArr);
+submitToCloud(scoresByRole, roleArr[0].code);
+}
+
+function renderReport(sortedRoles){
+document.getElementById('res-name').innerText=userInfo.name;
+document.getElementById('res-empid').innerText=userInfo.empid;
+document.getElementById('res-team').innerText=userInfo.team;
+const cont=document.getElementById('result-content');
+const primary=sortedRoles[0];const secondary=sortedRoles.slice(1,3);const least=sortedRoles[sortedRoles.length-1];
+let html=`
+<div class="my-5 p-5 rounded-xl bg-blue-50 border border-blue-100">
+<div class="flex items-center gap-3"><i class="fa ${primary.icon} text-2xl ${primary.color}"></i><h3 class="text-xl font-bold text-primary">🌟主要角色（得分最高）：${primary.name}，得分：${primary.score}</h3></div>
+<p class="mt-2 text-slate-700"><strong>核心定位：</strong>${primary.core}</p>
+<p class="mt-1 text-slate-700"><strong>优势：</strong>${primary.strength}</p>
+<p class="mt-1 text-slate-700"><strong>天然短板：</strong>${primary.weakness}</p>
+</div>
+<div class="my-5 p-5 rounded-xl bg-emerald-50 border border-emerald-100">
+<h3 class="text-xl font-bold text-emerald-700">✨次要角色（补充优势）</h3>
+${secondary.map(r=>`<div class="mt-3 flex gap-3"><i class="fa ${r.icon} text-xl ${r.color} mt-0.5"></i><div><b>${r.name}(${r.score}分)</b><p class="text-sm mt-1"><strong>核心定位：</strong>${r.core}</p><p class="text-sm"><strong>优势：</strong>${r.strength}</p><p class="text-sm"><strong>天然短板：</strong>${r.weakness}</p></div></div>`).join('')}
+</div>
+<div class="my-5 p-5 rounded-xl bg-amber-50 border border-amber-100">
+<div class="flex items-center gap-3"><i class="fa ${least.icon} text-2xl ${least.color}"></i><h3 class="text-xl font-bold text-amber-700">⚠️得分最低角色（需要留意）：${least.name}，得分${least.score}</h3></div>
+<p class="mt-2">你扮演该角色时容易感到吃力，可尽量寻求团队其他成员来承担这部分工作。</p>
+<p class="mt-1 text-slate-700"><strong>核心定位：</strong>${least.core}</p>
+<p class="mt-1 text-slate-700"><strong>优势：</strong>${least.strength}</p>
+<p class="mt-1 text-slate-700"><strong>天然短板：</strong>${least.weakness}</p>
+</div>
+<h4 class="text-lg font-semibold mt-8 mb-3">全部角色得分排行</h4>
+<div class="overflow-x-auto"><table class="w-full border border-slate-200 rounded-lg"><thead><tr class="bg-slate-100"><th class="border border-slate-200 px-3 py-2 text-left">团队角色</th><th class="border border-slate-200 px-3 py-2 w-24 text-center">分数</th></tr></thead><tbody>`;
+sortedRoles.forEach(r=>{html+=`<tr><td class="border border-slate-200 px-3 py-2"><span class="inline-flex items-center gap-2"><i class="fa ${r.icon} ${r.color}"></i> ${r.name}</span></td><td class="border border-slate-200 px-3 py-2 text-center font-medium">${r.score}</td></tr>`;});
+html+=`</tbody></table></div>
+<div class="mt-10"><h4 class="text-lg font-semibold mb-4">📖贝尔宾九种团队角色完整说明</h4><div class="grid gap-4 md:grid-cols-2">`;
+Object.values(roleInfo).forEach(item=>{
+html+=`<div class="p-4 bg-slate-50 rounded-lg border border-slate-200"><div class="flex items-center gap-2 mb-2"><i class="fa ${item.icon} text-xl ${item.color}"></i><div class="font-semibold text-slate-800">${item.name}</div></div><div class="text-sm space-y-1.5 text-slate-600"><div><span class="font-medium">核心定位：</span>${item.core}</div><div><span class="font-medium">优势：</span>${item.strength}</div><div><span class="font-medium">可允许短板：</span>${item.weakness}</div></div></div>`;
+});
+html+=`</div></div>`;
+cont.innerHTML=html;showPage('page-result');
+}
+
+/* ========== Bmob 云端提交 ========== */
+function submitToCloud(scores, primaryRole){
+  const statusBox = document.getElementById('cloud-status');
+  const statusText = document.getElementById('cloud-status-text');
+
+  // 检查是否已配置
+  if(BMOB_APP_ID === '你的Bmob Application ID'){
+    statusBox.className = 'mb-6 p-4 rounded-xl bg-red-50 border border-red-200';
+    statusText.innerHTML = '<i class="fa fa-exclamation-circle mr-1"></i>云端未配置：请在代码顶部填入 Bmob 的 Application ID 和 REST API Key 后，数据才会自动上传。当前测评结果仅在本地显示。';
+    return;
+  }
+
+  try {
+    const obj = Bmob.Query(TABLE_NAME);
+    obj.set('name', userInfo.name);
+    obj.set('empId', userInfo.empid);
+    obj.set('department', userInfo.team);
+    obj.set('primaryRole', primaryRole);
+    obj.set('score_PL', scores.PL);
+    obj.set('score_CO', scores.CO);
+    obj.set('score_SH', scores.SH);
+    obj.set('score_RI', scores.RI);
+    obj.set('score_ME', scores.ME);
+    obj.set('score_TW', scores.TW);
+    obj.set('score_IM', scores.IM);
+    obj.set('score_CF', scores.CF);
+    obj.set('score_SP', scores.SP);
+
+    obj.save().then(()=>{
+      statusBox.className = 'mb-6 p-4 rounded-xl bg-green-50 border border-green-200';
+      statusText.innerHTML = '<i class="fa fa-check-circle mr-1"></i>测评结果已成功上传至云端，管理员可在后台查看和导出。';
+    }).catch(err=>{
+      console.error(err);
+      const msg = (err && err.error) || (err && err.message) || '网络错误';
+      statusBox.className = 'mb-6 p-4 rounded-xl bg-red-50 border border-red-200';
+      statusText.innerHTML = '<i class="fa fa-times-circle mr-1"></i>上传失败：' + msg + '，请检查配置或网络。';
+    });
+  } catch(e) {
+    statusBox.className = 'mb-6 p-4 rounded-xl bg-red-50 border border-red-200';
+    statusText.innerHTML = '<i class="fa fa-times-circle mr-1"></i>上传异常：' + e.message;
+  }
+}
+
+function restart(){
+    myPrimaryRoleCode=null;
+    userInfo={};
+    document.getElementById('perm-name').value='';
+    document.getElementById('perm-empid').value='';
+    document.getElementById('perm-team').value='';
+    showPage('page-permission');
+}
+
+function gotoInteraction(){showPage('page-interaction');bindInteractionTab();}
+function gotoInteractionWithMyRole(){if(!myPrimaryRoleCode){alert("没有获取到你的测评主角色，请先完成问卷测评");return;}showPage('page-interaction');bindInteractionTab();document.getElementById('myRole').value = myPrimaryRoleCode;}
+
+function bindInteractionTab(){
+const tabBtns = document.querySelectorAll('.tab-btn');const tabContents = document.querySelectorAll('.tab-content');
+tabBtns.forEach(btn=>{
+btn.onclick = function(){
+tabBtns.forEach(b=>b.classList.remove('tab-active'));this.classList.add('tab-active');
+const target = this.dataset.tab;tabContents.forEach(c=>c.classList.add('hidden'));document.getElementById(target).classList.remove('hidden');
+};
+});
+}
+
+const queryBtn = document.getElementById('queryBtn');
+const myRoleSel = document.getElementById('myRole');
+const otherRoleSel = document.getElementById('otherRole');
+const relSel = document.getElementById('relationType');
+const resultBox = document.getElementById('resultBox');
+const resMark = document.getElementById('resMark');
+const resPattern = document.getElementById('resPattern');
+const resPower = document.getElementById('resPower');
+const resBehavior = document.getElementById('resBehavior');
+const resRisk = document.getElementById('resRisk');
+const resSolution = document.getElementById('resSolution');
+
+queryBtn.onclick = function(){
+    const my = myRoleSel.value.trim();
+    const other = otherRoleSel.value.trim();
+    const rel = relSel.value.trim();
+    if(!my||!other||!rel){alert("请完整选择我的角色、对方角色、双方关系");return;}
+
+    let markText, tpl, superR, subR;
+    if(rel === "mySuperior"){
+        superR = other; subR = my;
+        markText = superMatrixRaw[subR][superR];
+        tpl = getSuperiorPattern(superR, subR, markText);
+    }else if(rel === "mySubordinate"){
+        superR = my; subR = other;
+        markText = superMatrixRaw[subR][superR];
+        tpl = getSuperiorPattern(superR, subR, markText);
+    }else if(rel === "peer"){
+        markText = peerMatrixRaw[my][other];
+        tpl = getPeerPattern(my, other, markText);
+    }
+
+    resMark.innerText = markText;
+    resPattern.innerText = tpl.name;
+    resPower.innerText = tpl.corePower;
+    resBehavior.innerText = tpl.behavior;
+    resRisk.innerText = tpl.risk;
+    resSolution.innerText = tpl.solution;
+
+    resultBox.classList.remove('hidden');
+    resultBox.scrollIntoView({behavior:"smooth"});
+};
+
+/* ========== 管理员功能（Bmob 云端查询） ========== */
+function showAdminLogin(){
+  showPage('page-admin-login');
+  document.getElementById('admin-code').value='';
+  document.getElementById('admin-code').focus();
+}
+
+function backToHome(){
+  showPage('page-permission');
+}
+
+function adminLogin(){
+  const code = document.getElementById('admin-code').value.trim();
+  if(code === ADMIN_ACCESS_CODE){
+    showPage('page-admin');
+    loadAdminData();
+  } else {
+    alert('访问码错误，请重试');
+  }
+}
+
+function adminLogout(){
+  if(confirm('确定退出管理后台？')){
+    showPage('page-permission');
+  }
+}
+
+function loadAdminData(){
+  const loading = document.getElementById('admin-loading');
+  const tableWrap = document.getElementById('admin-table-wrap');
+  const emptyBox = document.getElementById('admin-empty');
+  loading.classList.remove('hidden');
+  tableWrap.classList.add('hidden');
+  emptyBox.classList.add('hidden');
+
+  if(BMOB_APP_ID === '你的Bmob Application ID'){
+    loading.innerHTML = '<i class="fa fa-exclamation-triangle text-2xl text-amber-500"></i><p class="mt-2 text-amber-600">云端未配置，请先在代码顶部填入 Bmob 配置信息</p>';
+    return;
+  }
+
+  const query = Bmob.Query(TABLE_NAME);
+  query.order('-createdAt');
+  query.limit(1000);
+  query.find().then(results=>{
+    adminDataCache = results.map(item=>{
+      return {
+        name: item.name || '',
+        empId: item.empId || '',
+        department: item.department || '',
+        primaryRole: item.primaryRole || '',
+        PL: item.score_PL ?? 0,
+        CO: item.score_CO ?? 0,
+        SH: item.score_SH ?? 0,
+        RI: item.score_RI ?? 0,
+        ME: item.score_ME ?? 0,
+        TW: item.score_TW ?? 0,
+        IM: item.score_IM ?? 0,
+        CF: item.score_CF ?? 0,
+        SP: item.score_SP ?? 0,
+        time: item.createdAt ? new Date(item.createdAt).toLocaleString('zh-CN') : ''
+      };
+    });
+    document.getElementById('admin-count').innerText = adminDataCache.length;
+    renderAdminTable(adminDataCache);
+    loading.classList.add('hidden');
+    if(adminDataCache.length === 0){
+      emptyBox.classList.remove('hidden');
+    } else {
+      tableWrap.classList.remove('hidden');
+    }
+  }).catch(err=>{
+    console.error(err);
+    const msg = (err && err.error) || (err && err.message) || '未知错误';
+    loading.innerHTML = '<i class="fa fa-exclamation-triangle text-2xl text-red-500"></i><p class="mt-2 text-red-600">数据加载失败：' + msg + '</p>';
+  });
+}
+
+function renderAdminTable(data){
+  const tbody = document.getElementById('admin-tbody');
+  tbody.innerHTML = data.map((r,i)=>`
+    <tr class="hover:bg-slate-50">
+      <td class="border border-slate-200 px-3 py-2">${i+1}</td>
+      <td class="border border-slate-200 px-3 py-2 font-medium">${r.name}</td>
+      <td class="border border-slate-200 px-3 py-2">${r.empId}</td>
+      <td class="border border-slate-200 px-3 py-2">${r.department}</td>
+      <td class="border border-slate-200 px-3 py-2 text-center"><span class="inline-block px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-xs font-bold">${r.primaryRole}</span></td>
+      <td class="border border-slate-200 px-3 py-2 text-center">${r.PL}</td>
+      <td class="border border-slate-200 px-3 py-2 text-center">${r.CO}</td>
+      <td class="border border-slate-200 px-3 py-2 text-center">${r.SH}</td>
+      <td class="border border-slate-200 px-3 py-2 text-center">${r.RI}</td>
+      <td class="border border-slate-200 px-3 py-2 text-center">${r.ME}</td>
+      <td class="border border-slate-200 px-3 py-2 text-center">${r.TW}</td>
+      <td class="border border-slate-200 px-3 py-2 text-center">${r.IM}</td>
+      <td class="border border-slate-200 px-3 py-2 text-center">${r.CF}</td>
+      <td class="border border-slate-200 px-3 py-2 text-center">${r.SP}</td>
+      <td class="border border-slate-200 px-3 py-2 text-xs text-slate-500">${r.time}</td>
+    </tr>
+  `).join('');
+}
+
+function filterAdminData(){
+  const kw = document.getElementById('admin-search').value.trim().toLowerCase();
+  if(!kw){
+    renderAdminTable(adminDataCache);
+    document.getElementById('admin-count').innerText = adminDataCache.length;
+    return;
+  }
+  const filtered = adminDataCache.filter(r=>
+    (r.name||'').toLowerCase().includes(kw) ||
+    (r.empId||'').toLowerCase().includes(kw) ||
+    (r.department||'').toLowerCase().includes(kw)
+  );
+  renderAdminTable(filtered);
+  document.getElementById('admin-count').innerText = filtered.length;
+}
+
+function refreshAdminData(){
+  loadAdminData();
+}
+
+function exportCSV(){
+  if(adminDataCache.length === 0){
+    alert('暂无数据可导出');
+    return;
+  }
+  const headers = ['序号','姓名','员工编号','部门','主角色','PL智多星','CO协调者','SH鞭策者','RI外交家','ME审议员','TW凝聚者','IM执行者','CF完成者','SP专业师','提交时间'];
+  const rows = adminDataCache.map((r,i)=>[
+    i+1, r.name, r.empId, r.department, r.primaryRole,
+    r.PL, r.CO, r.SH, r.RI, r.ME, r.TW, r.IM, r.CF, r.SP, r.time
+  ]);
+  let csv = '\uFEFF' + headers.join(',') + '\n';
+  rows.forEach(row=>{
+    csv += row.map(cell=>{
+      const s = String(cell).replace(/"/g,'""');
+      return /[",\n]/.test(s) ? `"${s}"` : s;
+    }).join(',') + '\n';
+  });
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `贝尔宾测评结果_${new Date().toLocaleDateString('zh-CN').replace(/\//g,'-')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// 回车登录
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Enter' && document.getElementById('page-admin-login').classList.contains('active')){
+    adminLogin();
+  }
+});
+</script>
+</body>
+</html>
